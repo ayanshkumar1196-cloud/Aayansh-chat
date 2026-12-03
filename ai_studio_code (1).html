@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PulseChat - Live Chat Room</title>
+  <!-- Google Fonts & Font Awesome Icons -->
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+
+  <style>
+    :root {
+      --primary: #6366f1;
+      --primary-hover: #4f46e5;
+      --bg-dark: #090d16;
+      --card-bg: #131b2e;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --chat-bubble-self: #4f46e5;
+      --chat-bubble-other: #1e293b;
+      --danger: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Poppins', sans-serif;
+    }
+
+    body {
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    /* Auth Screen */
+    .auth-container {
+      background: var(--card-bg);
+      padding: 2.5rem;
+      border-radius: 20px;
+      box-shadow: 0 15px 35px rgba(0, 0, 0, 0.6);
+      width: 100%;
+      max-width: 420px;
+      text-align: center;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .auth-container h2 {
+      margin-bottom: 0.5rem;
+      font-size: 1.8rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, #a5b4fc, #6366f1);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .auth-container p {
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .input-group {
+      position: relative;
+      margin-bottom: 1rem;
+    }
+
+    .input-group i {
+      position: absolute;
+      left: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+    }
+
+    .input-group input {
+      width: 100%;
+      padding: 12px 14px 12px 42px;
+      background: #090d16;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      color: white;
+      font-size: 0.95rem;
+      outline: none;
+      transition: all 0.3s;
+    }
+
+    .input-group input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.2);
+    }
+
+    .btn-submit {
+      width: 100%;
+      padding: 12px;
+      background: var(--primary);
+      border: none;
+      border-radius: 10px;
+      color: white;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.3s;
+      margin-top: 0.5rem;
+    }
+
+    .btn-submit:hover {
+      background: var(--primary-hover);
+    }
+
+    .toggle-auth {
+      margin-top: 1.2rem;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    .toggle-auth a {
+      color: #818cf8;
+      text-decoration: none;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* Chat Application View */
+    .chat-app {
+      display: none;
+      width: 100%;
+      max-width: 950px;
+      height: 92vh;
+      background: var(--card-bg);
+      border-radius: 20px;
+      overflow: hidden;
+      flex-direction: column;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    /* Header */
+    .chat-header {
+      padding: 1rem 1.5rem;
+      background: #0f172a;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #1e293b;
+    }
+
+    .user-profile {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .avatar {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #6366f1, #ec4899);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 1.1rem;
+    }
+
+    .user-details h4 {
+      font-size: 1rem;
+      margin-bottom: 2px;
+    }
+
+    .user-details span {
+      font-size: 0.75rem;
+      color: #22c55e;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .user-details span::before {
+      content: "";
+      width: 7px;
+      height: 7px;
+      background-color: #22c55e;
+      border-radius: 50%;
+    }
+
+    .logout-btn {
+      background: transparent;
+      border: 1px solid #334155;
+      color: var(--text-muted);
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.3s;
+    }
+
+    .logout-btn:hover {
+      background: var(--danger);
+      color: white;
+      border-color: var(--danger);
+    }
+
+    /* Messages Display */
+    .chat-messages {
+      flex: 1;
+      padding: 1.5rem;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 1.2rem;
+      background: #0b1120;
+    }
+
+    .chat-messages::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .chat-messages::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 10px;
+    }
+
+    .message-row {
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+      animation: fadeIn 0.3s ease-out;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .message-row.sent {
+      justify-content: flex-end;
+    }
+
+    .message-row.received {
+      justify-content: flex-start;
+    }
+
+    .message-wrapper {
+      display: flex;
+      flex-direction: column;
+      max-width: 65%;
+    }
+
+    .message-row.sent .message-wrapper {
+      align-items: flex-end;
+    }
+
+    .message-row.received .message-wrapper {
+      align-items: flex-start;
+    }
+
+    .sender-name {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+      padding-left: 4px;
+    }
+
+    .bubble {
+      padding: 10px 14px;
+      border-radius: 16px;
+      font-size: 0.95rem;
+      line-height: 1.4;
+      word-break: break-word;
+      position: relative;
+    }
+
+    .message-row.sent .bubble {
+      background: var(--chat-bubble-self);
+      color: white;
+      border-bottom-right-radius: 4px;
+    }
+
+    .message-row.received .bubble {
+      background: var(--chat-bubble-other);
+      color: white;
+      border-bottom-left-radius: 4px;
+    }
+
+    .bubble img {
+      max-width: 100%;
+      max-height: 300px;
+      border-radius: 10px;
+      display: block;
+      margin-bottom: 6px;
+      cursor: pointer;
+      transition: transform 0.2s;
+    }
+
+    .bubble img:hover {
+      transform: scale(1.02);
+    }
+
+    .message-time {
+      font-size: 0.65rem;
+      color: #94a3b8;
+      margin-top: 4px;
+      padding: 0 4px;
+    }
+
+    /* Delete Button */
+    .delete-btn {
+      background: transparent;
+      border: none;
+      color: #64748b;
+      cursor: pointer;
+      padding: 6px;
+      border-radius: 50%;
+      opacity: 0.6;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.9rem;
+    }
+
+    .delete-btn:hover {
+      color: var(--danger);
+      background: rgba(239, 68, 68, 0.15);
+      opacity: 1;
+    }
+
+    /* Selected Image Preview Bar */
+    .image-preview-bar {
+      display: none;
+      padding: 8px 1.5rem;
+      background: #1e293b;
+      align-items: center;
+      gap: 12px;
+      border-top: 1px solid #334155;
+    }
+
+    .image-preview-bar img {
+      width: 48px;
+      height: 48px;
+      object-fit: cover;
+      border-radius: 8px;
+      border: 1px solid #475569;
+    }
+
+    .preview-info {
+      flex: 1;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    .cancel-img-btn {
+      background: transparent;
+      border: none;
+      color: #ef4444;
+      cursor: pointer;
+      font-size: 1.1rem;
+    }
+
+    /* Message Input Area */
+    .chat-input-area {
+      padding: 0.8rem 1.5rem;
+      background: #0f172a;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border-top: 1px solid #1e293b;
+    }
+
+    .attach-btn {
+      background: transparent;
+      color: var(--text-muted);
+      border: none;
+      cursor: pointer;
+      font-size: 1.3rem;
+      padding: 6px;
+      transition: color 0.2s;
+    }
+
+    .attach-btn:hover {
+      color: var(--primary);
+    }
+
+    .chat-input-area input[type="text"] {
+      flex: 1;
+      background: #1e293b;
+      border: 1px solid #334155;
+      padding: 12px 18px;
+      border-radius: 24px;
+      color: white;
+      outline: none;
+      font-size: 0.95rem;
+    }
+
+    .chat-input-area input[type="text"]:focus {
+      border-color: var(--primary);
+    }
+
+    .send-btn {
+      background: var(--primary);
+      color: white;
+      border: none;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 1.1rem;
+      transition: transform 0.2s, background 0.2s;
+    }
+
+    .send-btn:hover {
+      background: var(--primary-hover);
+      transform: scale(1.05);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- AUTH SECTION (Login & Signup) -->
+  <div class="auth-container" id="authSection">
+    <h2 id="authTitle">PulseChat</h2>
+    <p id="authSubtitle">चैट शुरू करने के लिए लॉगिन करें</p>
+
+    <div class="input-group" id="nameGroup" style="display: none;">
+      <i class="fa-solid fa-user"></i>
+      <input type="text" id="authName" placeholder="आपका नाम (Full Name)" />
+    </div>
+
+    <div class="input-group">
+      <i class="fa-solid fa-envelope"></i>
+      <input type="email" id="authEmail" placeholder="ईमेल आईडी" required />
+    </div>
+
+    <div class="input-group">
+      <i class="fa-solid fa-lock"></i>
+      <input type="password" id="authPassword" placeholder="पासवर्ड (कम से कम 6 अक्षर)" required />
+    </div>
+
+    <button class="btn-submit" id="authActionBtn">लॉगिन करें</button>
+
+    <div class="toggle-auth">
+      <span id="toggleText">नया अकाउंट बनाना चाहते हैं?</span>
+      <a id="toggleLink">साइन अप करें</a>
+    </div>
+  </div>
+
+  <!-- CHAT MAIN APPLICATION -->
+  <div class="chat-app" id="chatSection">
+    <!-- Header -->
+    <div class="chat-header">
+      <div class="user-profile">
+        <div class="avatar" id="userAvatar">U</div>
+        <div class="user-details">
+          <h4 id="userName">User Name</h4>
+          <span>ऑनलाइन</span>
+        </div>
+      </div>
+      <button class="logout-btn" id="logoutBtn">
+        <i class="fa-solid fa-arrow-right-from-bracket"></i> लॉगआउट
+      </button>
+    </div>
+
+    <!-- Messages List -->
+    <div class="chat-messages" id="chatMessages">
+      <!-- लाइव मैसेज यहाँ दिखेंगे -->
+    </div>
+
+    <!-- Image Selection Preview Bar -->
+    <div class="image-preview-bar" id="imagePreviewBar">
+      <img id="previewImgTag" src="" alt="Preview" />
+      <div class="preview-info" id="previewFileName">फोटो चुनी गई</div>
+      <button class="cancel-img-btn" id="cancelImgBtn" title="फोटो हटाएं">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+
+    <!-- Message & Photo Input Form -->
+    <form class="chat-input-area" id="messageForm">
+      <!-- Hidden file input for image -->
+      <input type="file" id="imageFileInput" accept="image/*" style="display: none;" />
+      
+      <button type="button" class="attach-btn" id="attachBtn" title="फोटो भेजें">
+        <i class="fa-solid fa-image"></i>
+      </button>
+      
+      <input type="text" id="msgInput" placeholder="अपना संदेश लिखें..." autocomplete="off" />
+      
+      <button type="submit" class="send-btn" title="भेजें">
+        <i class="fa-solid fa-paper-plane"></i>
+      </button>
+    </form>
+  </div>
+
+  <!-- FIREBASE SCRIPTS (MODULAR SDK v10) -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+    import { 
+      getAuth, 
+      createUserWithEmailAndPassword, 
+      signInWithEmailAndPassword, 
+      updateProfile, 
+      signOut, 
+      onAuthStateChanged 
+    } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+    import { 
+      getFirestore, 
+      collection, 
+      addDoc, 
+      deleteDoc,
+      doc,
+      query, 
+      orderBy, 
+      onSnapshot, 
+      serverTimestamp 
+    } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+    // आपका नया Firebase कॉन्फ़िगरेशन
+    const firebaseConfig = {
+      apiKey: "AIzaSyCIDZbjFgBhFeW-whhA9aztOEzmRQwbsw0",
+      authDomain: "pulse-chat-93821.firebaseapp.com",
+      projectId: "pulse-chat-93821",
+      storageBucket: "pulse-chat-93821.firebasestorage.app",
+      messagingSenderId: "608860388465",
+      appId: "1:608860388465:web:15964da10b80bd40ab6fd0",
+      measurementId: "G-ZB3X6G6RD4"
+    };
+
+    // Firebase Init
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    // DOM Elements
+    const authSection = document.getElementById("authSection");
+    const chatSection = document.getElementById("chatSection");
+    const authTitle = document.getElementById("authTitle");
+    const authSubtitle = document.getElementById("authSubtitle");
+    const nameGroup = document.getElementById("nameGroup");
+    const authName = document.getElementById("authName");
+    const authEmail = document.getElementById("authEmail");
+    const authPassword = document.getElementById("authPassword");
+    const authActionBtn = document.getElementById("authActionBtn");
+    const toggleLink = document.getElementById("toggleLink");
+    const toggleText = document.getElementById("toggleText");
+
+    const userName = document.getElementById("userName");
+    const userAvatar = document.getElementById("userAvatar");
+    const logoutBtn = document.getElementById("logoutBtn");
+    const messageForm = document.getElementById("messageForm");
+    const msgInput = document.getElementById("msgInput");
+    const chatMessages = document.getElementById("chatMessages");
+
+    const attachBtn = document.getElementById("attachBtn");
+    const imageFileInput = document.getElementById("imageFileInput");
+    const imagePreviewBar = document.getElementById("imagePreviewBar");
+    const previewImgTag = document.getElementById("previewImgTag");
+    const previewFileName = document.getElementById("previewFileName");
+    const cancelImgBtn = document.getElementById("cancelImgBtn");
+
+    let isSignUp = false;
+    let currentUser = null;
+    let selectedImageBase64 = null;
+
+    // Toggle Login / Signup Form
+    toggleLink.addEventListener("click", () => {
+      isSignUp = !isSignUp;
+      if (isSignUp) {
+        authTitle.innerText = "नया अकाउंट बनाएं";
+        authSubtitle.innerText = "लाइव चैट के लिए रजिस्टर करें";
+        nameGroup.style.display = "block";
+        authActionBtn.innerText = "साइन अप करें";
+        toggleText.innerText = "पहले से अकाउंट है?";
+        toggleLink.innerText = "लॉगिन करें";
+      } else {
+        authTitle.innerText = "PulseChat";
+        authSubtitle.innerText = "चैट शुरू करने के लिए लॉगिन करें";
+        nameGroup.style.display = "none";
+        authActionBtn.innerText = "लॉगिन करें";
+        toggleText.innerText = "नया अकाउंट बनाना चाहते हैं?";
+        toggleLink.innerText = "साइन अप करें";
+      }
+    });
+
+    // Auth Submit (Login / Register)
+    authActionBtn.addEventListener("click", async () => {
+      const email = authEmail.value.trim();
+      const password = authPassword.value.trim();
+      const name = authName.value.trim();
+
+      if (!email || !password) {
+        alert("कृपया ईमेल और पासवर्ड दोनों भरें!");
+        return;
+      }
+
+      try {
+        if (isSignUp) {
+          if (!name) {
+            alert("कृपया अपना नाम लिखें!");
+            return;
+          }
+          const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+          await updateProfile(userCredential.user, { displayName: name });
+        } else {
+          await signInWithEmailAndPassword(auth, email, password);
+        }
+      } catch (error) {
+        alert("त्रुटि: " + error.message);
+      }
+    });
+
+    // Logout
+    logoutBtn.addEventListener("click", () => {
+      signOut(auth);
+    });
+
+    // Auth State Changed
+    onAuthStateChanged(auth, (user) => {
+      if (user) {
+        currentUser = user;
+        authSection.style.display = "none";
+        chatSection.style.display = "flex";
+
+        const displayName = user.displayName || user.email.split("@")[0];
+        userName.innerText = displayName;
+        userAvatar.innerText = displayName.charAt(0).toUpperCase();
+
+        listenForMessages();
+      } else {
+        currentUser = null;
+        authSection.style.display = "block";
+        chatSection.style.display = "none";
+      }
+    });
+
+    // Photo Button Trigger
+    attachBtn.addEventListener("click", () => {
+      imageFileInput.click();
+    });
+
+    // Handle Image Upload & Client Compression
+    imageFileInput.addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const img = new Image();
+        img.onload = () => {
+          // Compress image via Canvas to keep it fast & smooth
+          const canvas = document.createElement("canvas");
+          let width = img.width;
+          let height = img.height;
+          const maxDim = 800; // Max width/height
+
+          if (width > height && width > maxDim) {
+            height = Math.round((height * maxDim) / width);
+            width = maxDim;
+          } else if (height > maxDim) {
+            width = Math.round((width * maxDim) / height);
+            height = maxDim;
+          }
+
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, width, height);
+
+          // Get compressed Base64 JPEG string
+          selectedImageBase64 = canvas.toDataURL("image/jpeg", 0.7);
+
+          // Show Preview Bar
+          previewImgTag.src = selectedImageBase64;
+          previewFileName.innerText = file.name;
+          imagePreviewBar.style.display = "flex";
+        };
+        img.src = event.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    // Cancel Selected Image
+    cancelImgBtn.addEventListener("click", () => {
+      clearImageSelection();
+    });
+
+    function clearImageSelection() {
+      selectedImageBase64 = null;
+      imageFileInput.value = "";
+      imagePreviewBar.style.display = "none";
+      previewImgTag.src = "";
+    }
+
+    // Message Send Form Submit
+    messageForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const text = msgInput.value.trim();
+
+      // ना टेक्स्ट है और ना ही फोटो
+      if (!text && !selectedImageBase64) return;
+      if (!currentUser) return;
+
+      try {
+        const messageData = {
+          text: text,
+          image: selectedImageBase64 || null,
+          uid: currentUser.uid,
+          senderName: currentUser.displayName || currentUser.email.split("@")[0],
+          createdAt: serverTimestamp()
+        };
+
+        await addDoc(collection(db, "messages"), messageData);
+
+        // Reset inputs
+        msgInput.value = "";
+        clearImageSelection();
+      } catch (err) {
+        console.error("संदेश नहीं भेजा जा सका: ", err);
+        alert("संदेश भेजने में विफल: " + err.message);
+      }
+    });
+
+    // "Delete for Everyone" Function
+    window.deleteMessage = async function(messageId) {
+      const confirmDelete = confirm("क्या आप वाकई यह संदेश सभी के लिए डिलीट करना चाहते हैं?");
+      if (!confirmDelete) return;
+
+      try {
+        await deleteDoc(doc(db, "messages", messageId));
+      } catch (error) {
+        alert("मैसेज डिलीट करने में त्रुटि: " + error.message);
+      }
+    };
+
+    // Live Realtime Messages Listener
+    function listenForMessages() {
+      const q = query(collection(db, "messages"), orderBy("createdAt", "asc"));
+
+      onSnapshot(q, (snapshot) => {
+        chatMessages.innerHTML = "";
+        snapshot.forEach((docSnap) => {
+          const msg = docSnap.data();
+          const docId = docSnap.id;
+          const isSelf = msg.uid === currentUser.uid;
+
+          const rowEl = document.createElement("div");
+          rowEl.className = `message-row ${isSelf ? "sent" : "received"}`;
+
+          // Format Date/Time
+          let timeString = "";
+          if (msg.createdAt) {
+            const date = msg.createdAt.toDate();
+            timeString = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          }
+
+          // Build HTML
+          let imageHtml = msg.image ? `<img src="${msg.image}" alt="Chat Photo" onclick="window.open('${msg.image}', '_blank')" />` : "";
+          let textHtml = msg.text ? `<div>${escapeHtml(msg.text)}</div>` : "";
+
+          // Delete icon button only for the sender
+          let deleteBtnHtml = isSelf 
+            ? `<button class="delete-btn" title="डिलीट फॉर एवरीवन" onclick="window.deleteMessage('${docId}')"><i class="fa-solid fa-trash"></i></button>`
+            : "";
+
+          rowEl.innerHTML = `
+            ${isSelf ? deleteBtnHtml : ""}
+            <div class="message-wrapper">
+              ${!isSelf ? `<span class="sender-name">${msg.senderName}</span>` : ""}
+              <div class="bubble">
+                ${imageHtml}
+                ${textHtml}
+              </div>
+              <span class="message-time">${timeString}</span>
+            </div>
+            ${!isSelf ? "" : ""}
+          `;
+
+          chatMessages.appendChild(rowEl);
+        });
+
+        // Auto Scroll to Bottom
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+      });
+    }
+
+    // Security Helper for HTML escaping
+    function escapeHtml(string) {
+      const entityMap = {
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+      };
+      return String(string).replace(/[&<>"']/g, (s) => entityMap[s]);
+    }
+  </script>
+</body>
+</html>
