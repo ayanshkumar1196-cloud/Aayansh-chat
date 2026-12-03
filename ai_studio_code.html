@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pulse Chat - पल्स चैट</title>
+  <!-- Tailwind CSS & FontAwesome Icons CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    /* WhatsApp Background Pattern feel */
+    .chat-bg {
+      background-color: #efeae2;
+      background-image: radial-gradient(#d5cdc4 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background-color: #cbd5e1;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body class="bg-gray-100 h-screen flex flex-col font-sans select-none">
+
+  <!-- ================= 1. LOGIN SCREEN ================= -->
+  <div id="login-screen" class="fixed inset-0 bg-[#128C7E] flex items-center justify-center z-50">
+    <div class="bg-white p-8 rounded-2xl shadow-2xl max-w-sm w-full text-center">
+      <div class="w-20 h-20 bg-emerald-100 text-[#128C7E] rounded-full flex items-center justify-center mx-auto mb-4 text-4xl shadow-inner">
+        <i class="fa-solid fa-heart-pulse"></i>
+      </div>
+      <h1 class="text-3xl font-extrabold text-gray-800 tracking-tight">पल्स चैट</h1>
+      <p class="text-gray-500 text-sm mt-1 mb-6">WhatsApp जैसा फ़ास्ट और सुरक्षित रियल-टाइम चैट</p>
+      
+      <button id="google-login-btn" class="w-full flex items-center justify-center gap-3 border border-gray-300 py-3 px-4 rounded-xl font-medium text-gray-700 hover:bg-gray-50 shadow-sm transition">
+        <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" class="w-5 h-5" alt="Google">
+        Google से लॉगिन करें
+      </button>
+    </div>
+  </div>
+
+  <!-- ================= 2. MAIN CHAT APP ================= -->
+  <div id="app-screen" class="hidden flex flex-col h-full max-w-4xl w-full mx-auto bg-white shadow-2xl border-x border-gray-200">
+    
+    <!-- Top Header -->
+    <header class="bg-[#075E54] text-white px-4 py-3 flex items-center justify-between shadow-md z-10">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center text-xl text-emerald-200">
+          <i class="fa-solid fa-heart-pulse"></i>
+        </div>
+        <div>
+          <h2 class="font-bold text-lg leading-tight">पल्स चैट (Pulse Chat)</h2>
+          <span id="user-display-name" class="text-xs text-emerald-200 font-medium">कनेक्टेड...</span>
+        </div>
+      </div>
+      <div class="flex items-center gap-3">
+        <img id="user-avatar" src="" alt="Avatar" class="w-9 h-9 rounded-full border-2 border-emerald-300">
+        <button id="logout-btn" title="लॉगआउट करें" class="text-emerald-100 hover:text-white p-2 text-lg transition">
+          <i class="fa-solid fa-arrow-right-from-bracket"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- Upload Status Alert Bar -->
+    <div id="upload-status" class="hidden bg-amber-100 text-amber-800 text-xs px-4 py-2 border-b border-amber-200 flex items-center justify-between">
+      <span id="upload-text"><i class="fa-solid fa-spinner fa-spin mr-2"></i>फ़ाइल अपलोड हो रही है...</span>
+    </div>
+
+    <!-- Messages Container -->
+    <main id="messages-container" class="flex-1 overflow-y-auto p-4 space-y-3 chat-bg custom-scrollbar"></main>
+
+    <!-- Media Attachment Preview Modal -->
+    <div id="preview-modal" class="hidden bg-gray-50 border-t border-gray-200 p-2 flex items-center gap-3">
+      <span class="text-xs text-gray-500 font-medium truncate max-w-xs" id="file-name-preview"></span>
+      <button id="cancel-media-btn" class="text-xs text-red-500 font-bold hover:underline">रद्द करें</button>
+    </div>
+
+    <!-- Bottom Input Bar -->
+    <footer class="bg-[#f0f2f5] p-3 flex items-center gap-2 border-t border-gray-200">
+      
+      <!-- Attachment Clip -->
+      <label class="cursor-pointer text-gray-600 hover:text-[#075E54] p-2 text-xl transition">
+        <i class="fa-solid fa-paperclip"></i>
+        <input type="file" id="media-input" accept="image/*,video/*" class="hidden">
+      </label>
+
+      <!-- Message Text Box -->
+      <input 
+        type="text" 
+        id="message-input" 
+        placeholder="मैसेज टाइप करें..." 
+        autocomplete="off"
+        class="flex-1 bg-white px-4 py-2.5 rounded-full border border-gray-300 focus:outline-none focus:border-[#128C7E] text-sm text-gray-800 shadow-sm"
+      >
+
+      <!-- Send Button -->
+      <button id="send-btn" class="bg-[#128C7E] hover:bg-[#075E54] text-white w-10 h-10 rounded-full flex items-center justify-center shadow transition active:scale-95">
+        <i class="fa-solid fa-paper-plane text-sm"></i>
+      </button>
+    </footer>
+
+  </div>
+
+  <!-- ================= 3. FIREBASE LOGIC ================= -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+    import { getAuth, signInWithPopup, GoogleAuthProvider, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+    import { getFirestore, collection, addDoc, query, orderBy, onSnapshot, serverTimestamp, doc, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+    import { getStorage, ref, uploadBytesResumable, getDownloadURL, deleteObject } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
+
+    // आपकी फायरबेस सेटिंग्स
+    const firebaseConfig = {
+      apiKey: "AIzaSyCIDZbjFgBhFeW-whhA9aztOEzmRQwbsw0",
+      authDomain: "pulse-chat-93821.firebaseapp.com",
+      projectId: "pulse-chat-93821",
+      storageBucket: "pulse-chat-93821.firebasestorage.app",
+      messagingSenderId: "608860388465",
+      appId: "1:608860388465:web:15964da10b80bd40ab6fd0",
+      measurementId: "G-ZB3X6G6RD4"
+    };
+
+    // Firebase Init
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    const storage = getStorage(app);
+    const provider = new GoogleAuthProvider();
+
+    let currentUser = null;
+    let selectedFile = null;
+
+    // DOM Elements
+    const loginScreen = document.getElementById("login-screen");
+    const appScreen = document.getElementById("app-screen");
+    const googleLoginBtn = document.getElementById("google-login-btn");
+    const logoutBtn = document.getElementById("logout-btn");
+    const userDisplayName = document.getElementById("user-display-name");
+    const userAvatar = document.getElementById("user-avatar");
+    const messageInput = document.getElementById("message-input");
+    const mediaInput = document.getElementById("media-input");
+    const sendBtn = document.getElementById("send-btn");
+    const messagesContainer = document.getElementById("messages-container");
+    const previewModal = document.getElementById("preview-modal");
+    const fileNamePreview = document.getElementById("file-name-preview");
+    const cancelMediaBtn = document.getElementById("cancel-media-btn");
+    const uploadStatus = document.getElementById("upload-status");
+    const uploadText = document.getElementById("upload-text");
+
+    // 1. Google Authentication
+    googleLoginBtn.addEventListener("click", async () => {
+      try {
+        await signInWithPopup(auth, provider);
+      } catch (err) {
+        alert("लॉगिन में समस्या आई: " + err.message);
+      }
+    });
+
+    logoutBtn.addEventListener("click", () => signOut(auth));
+
+    onAuthStateChanged(auth, (user) => {
+      if (user) {
+        currentUser = user;
+        userDisplayName.innerText = user.displayName || "उपयोगकर्ता";
+        userAvatar.src = user.photoURL || "https://ui-avatars.com/api/?name=" + encodeURIComponent(user.displayName);
+        loginScreen.classList.add("hidden");
+        appScreen.classList.remove("hidden");
+        listenForMessages();
+      } else {
+        currentUser = null;
+        loginScreen.classList.remove("hidden");
+        appScreen.classList.add("hidden");
+      }
+    });
+
+    // 2. Select Image or Video
+    mediaInput.addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (file) {
+        selectedFile = file;
+        fileNamePreview.innerText = `चयनित फ़ाइल: ${file.name}`;
+        previewModal.classList.remove("hidden");
+      }
+    });
+
+    cancelMediaBtn.addEventListener("click", () => {
+      selectedFile = null;
+      mediaInput.value = "";
+      previewModal.classList.add("hidden");
+    });
+
+    // 3. Send Message (Text + Media)
+    async function sendMessage() {
+      const text = messageInput.value.trim();
+      if (!text && !selectedFile) return;
+
+      const tempFile = selectedFile;
+      const tempText = text;
+
+      // Clear input quickly for great UX
+      messageInput.value = "";
+      selectedFile = null;
+      mediaInput.value = "";
+      previewModal.classList.add("hidden");
+
+      let mediaUrl = null;
+      let mediaType = null;
+      let storagePath = null;
+
+      if (tempFile) {
+        uploadStatus.classList.remove("hidden");
+        uploadText.innerText = `अपलोडिंग: ${tempFile.name}...`;
+
+        storagePath = `pulse_media/${Date.now()}_${tempFile.name}`;
+        const fileRef = ref(storage, storagePath);
+        
+        try {
+          const snapshot = await uploadBytesResumable(fileRef, tempFile);
+          mediaUrl = await getDownloadURL(snapshot.ref);
+          mediaType = tempFile.type.startsWith("video/") ? "video" : "image";
+        } catch (error) {
+          alert("मीडिया अपलोड करने में विफल: " + error.message);
+          uploadStatus.classList.add("hidden");
+          return;
+        }
+        uploadStatus.classList.add("hidden");
+      }
+
+      try {
+        await addDoc(collection(db, "messages"), {
+          senderId: currentUser.uid,
+          senderName: currentUser.displayName,
+          senderPhoto: currentUser.photoURL,
+          text: tempText || "",
+          mediaUrl: mediaUrl,
+          mediaType: mediaType,
+          storagePath: storagePath,
+          isDeleted: false,
+          createdAt: serverTimestamp()
+        });
+      } catch (err) {
+        alert("मैसेज भेजने में समस्या: " + err.message);
+      }
+    }
+
+    sendBtn.addEventListener("click", sendMessage);
+    messageInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") sendMessage();
+    });
+
+    // 4. Listen Realtime Messages
+    function listenForMessages() {
+      const q = query(collection(db, "messages"), orderBy("createdAt", "asc"));
+      onSnapshot(q, (snapshot) => {
+        messagesContainer.innerHTML = "";
+        snapshot.forEach((docSnap) => {
+          const msg = docSnap.data();
+          renderMessageItem(docSnap.id, msg);
+        });
+        messagesContainer.scrollTop = messagesContainer.scrollHeight;
+      });
+    }
+
+    // 5. Render Single Message (WhatsApp Style)
+    function renderMessageItem(id, msg) {
+      const isMe = currentUser && msg.senderId === currentUser.uid;
+      const messageWrapper = document.createElement("div");
+      messageWrapper.className = `flex flex-col ${isMe ? 'items-end' : 'items-start'} w-full`;
+
+      const bubble = document.createElement("div");
+      bubble.className = `max-w-[75%] sm:max-w-md rounded-2xl px-3 py-2 shadow relative group ${
+        isMe ? 'bg-[#dcf8c6] rounded-tr-none' : 'bg-white rounded-tl-none'
+      }`;
+
+      // Sender name (only for others)
+      let senderHeader = "";
+      if (!isMe) {
+        senderHeader = `<p class="text-[11px] font-bold text-[#075E54] mb-1">${escapeHtml(msg.senderName || 'मित्र')}</p>`;
+      }
+
+      // Check if message is deleted
+      if (msg.isDeleted) {
+        bubble.innerHTML = `
+          ${senderHeader}
+          <div class="text-xs text-gray-500 italic flex items-center gap-1.5 py-1">
+            <i class="fa-solid fa-ban text-gray-400"></i>
+            यह मैसेज डिलीट कर दिया गया है
+          </div>
+        `;
+        messageWrapper.appendChild(bubble);
+        messagesContainer.appendChild(messageWrapper);
+        return;
+      }
+
+      // Media Rendering (Image / Video)
+      let mediaContent = "";
+      if (msg.mediaUrl) {
+        if (msg.mediaType === "video") {
+          mediaContent = `
+            <video controls class="rounded-xl w-full max-h-72 object-cover mb-1 shadow-sm">
+              <source src="${msg.mediaUrl}">
+            </video>
+          `;
+        } else {
+          mediaContent = `
+            <a href="${msg.mediaUrl}" target="_blank">
+              <img src="${msg.mediaUrl}" class="rounded-xl w-full max-h-72 object-cover mb-1 shadow-sm hover:opacity-95 transition" loading="lazy" />
+            </a>
+          `;
+        }
+      }
+
+      // Text and Time
+      const timeStr = msg.createdAt ? new Date(msg.createdAt.toDate()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+      
+      // WhatsApp style Delete Button (Only for My Messages)
+      const deleteAction = isMe ? `
+        <button onclick="window.deleteMessageForEveryone('${id}', '${msg.storagePath || ''}')" title="Delete for everyone" class="opacity-0 group-hover:opacity-100 transition absolute -top-2 -left-2 bg-red-500 text-white w-6 h-6 rounded-full flex items-center justify-center text-xs shadow-md hover:bg-red-600">
+          <i class="fa-solid fa-trash-can"></i>
+        </button>
+      ` : "";
+
+      bubble.innerHTML = `
+        ${deleteAction}
+        ${senderHeader}
+        ${mediaContent}
+        ${msg.text ? `<p class="text-sm text-gray-800 break-words leading-relaxed">${escapeHtml(msg.text)}</p>` : ""}
+        <div class="text-[10px] text-gray-400 text-right mt-1 font-mono">${timeStr}</div>
+      `;
+
+      messageWrapper.appendChild(bubble);
+      messagesContainer.appendChild(messageWrapper);
+    }
+
+    // 6. Delete for Everyone (WhatsApp Logic)
+    window.deleteMessageForEveryone = async (docId, storagePath) => {
+      const confirmDelete = confirm("क्या आप यह मैसेज सभी के लिए डिलीट (Delete for Everyone) करना चाहते हैं?");
+      if (!confirmDelete) return;
+
+      try {
+        // Step 1: Storage से मीडिया फ़ाइल हटाना
+        if (storagePath) {
+          const fileRef = ref(storage, storagePath);
+          await deleteObject(fileRef).catch(() => {});
+        }
+
+        // Step 2: Firestore में मैसेज को 'Deleted' मार्क करना
+        await updateDoc(doc(db, "messages", docId), {
+          isDeleted: true,
+          text: "",
+          mediaUrl: null,
+          mediaType: null
+        });
+      } catch (err) {
+        alert("डिलीट करने में विफल: " + err.message);
+      }
+    };
+
+    function escapeHtml(string) {
+      if (!string) return '';
+      return String(string).replace(/[&<>"']/g, (s) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[s]));
+    }
+  </script>
+</body>
+</html>
